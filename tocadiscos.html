@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tocadiscos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,200;0,300;1,200;1,300&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --black:     #080808;
+  --gray-dark: #333;
+  --gray-mid:  #999;
+  --gray-line: #e0e0e0;
+  --gray-bg:   #f7f7f7;
+  --white:     #ffffff;
+  --font-disp: 'Cormorant Garamond', Georgia, serif;
+  --font-ui:   -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, sans-serif;
+}
+
+body {
+  background: var(--white);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-ui);
+  font-weight: 300;
+  color: var(--black);
+  padding: 40px 20px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── LAYOUT ── */
+.app {
+  display: flex;
+  gap: 1px;
+  align-items: stretch;
+  max-width: 1020px;
+  width: 100%;
+  border: 1px solid var(--gray-line);
+}
+
+/* ── TURNTABLE CABINET ── */
+.turntable {
+  flex-shrink: 0;
+  width: 480px;
+  background: var(--gray-bg);
+  padding: 40px 36px 32px;
+  position: relative;
+  border-right: 1px solid var(--gray-line);
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+/* ── PLAYER AREA ── */
+.player-area {
+  position: relative;
+  width: 100%;
+  height: 340px;
+}
+
+/* ── PLATTER BASE ── */
+.platter-base {
+  position: absolute;
+  top: 20px; left: 50%;
+  transform: translateX(-50%);
+  width: 300px; height: 300px;
+  border-radius: 50%;
+  background: var(--white);
+  border: 1px solid var(--gray-line);
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.04);
+}
+
+/* ── VINYL RECORD ── */
+.record {
+  position: absolute;
+  top: 20px; left: 50%;
+  transform: translateX(-50%);
+  width: 300px; height: 300px;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle at 50% 50%,
+      #0c0c0c 0 1px,
+      #171717 1px 2.8px);
+  transform-origin: 50% calc(50% + 20px);  /* compensate translateX */
+  will-change: transform;
+  z-index: 2;
+}
+
+/* override transform when spinning — handled via JS class */
+.record.spinning {
+  animation: spin 1.8s linear infinite;
+}
+@keyframes spin { to { transform: translateX(-50%) rotate(360deg); } }
+
+/* subtle groove sheen */
+.record::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg, rgba(255,255,255,.018) 30deg,
+    transparent 60deg, rgba(255,255,255,.012) 100deg,
+    transparent 140deg, rgba(255,255,255,.022) 180deg,
+    transparent 220deg, rgba(255,255,255,.014) 260deg,
+    transparent 300deg, rgba(255,255,255,.01) 340deg,
+    transparent 360deg
+  );
+}
+
+/* ── VINYL LABEL ── */
+.vinyl-label {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 80px; height: 80px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid #2a2a2a;
+  z-index: 5;
+}
+
+.label-default {
+  width: 100%; height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--white);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  font-weight: 300;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gray-mid);
+}
+
+.label-art {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: none;
+}
+
+.spindle {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 6px; height: 6px;
+  background: var(--gray-line);
+  border-radius: 50%;
+  z-index: 6;
+  border: 1px solid #ccc;
+}
+
+/* ── TONEARM ── */
+.tonearm-anchor {
+  position: absolute;
+  top: 8px;
+  left: calc(50% + 130px);
+}
+
+.tonearm {
+  width: 26px;
+  height: 195px;
+  transform-origin: 13px 13px;
+  transform: rotate(32deg);
+  transition: transform 1.1s cubic-bezier(.25,.46,.45,.94);
+  position: relative;
+}
+
+.tonearm.on-record { transform: rotate(-10deg); }
+
+.arm-pivot {
+  position: absolute;
+  top: 0; left: 0;
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: var(--white);
+  border: 1px solid var(--gray-line);
+  box-shadow: 0 1px 6px rgba(0,0,0,.08);
+  z-index: 10;
+}
+
+.arm-tube {
+  position: absolute;
+  top: 10px; left: 12px;
+  width: 1px; height: 155px;
+  background: #bbb;
+}
+
+.arm-cw {
+  position: absolute;
+  top: 16px; left: 9px;
+  width: 7px; height: 12px;
+  background: #ccc;
+  border: 1px solid #bbb;
+  z-index: 9;
+}
+
+.arm-head {
+  position: absolute;
+  bottom: 8px; left: 9px;
+  width: 8px; height: 18px;
+  background: #aaa;
+  border: 1px solid #999;
+}
+
+.needle {
+  position: absolute;
+  bottom: -6px; left: 50%;
+  transform: translateX(-50%);
+  width: 1px; height: 6px;
+  background: #666;
+  transition: opacity .4s;
+}
+
+body.is-playing .needle { opacity: 1; }
+
+/* Tonearm rest */
+.arm-rest {
+  position: absolute;
+  top: 10px;
+  left: calc(50% + 148px);
+  width: 10px; height: 20px;
+  background: var(--gray-line);
+  border: 1px solid #ccc;
+}
+
+/* ── CONTROLS ── */
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.track-info { text-align: center; }
+
+.track-title {
+  font-family: var(--font-disp);
+  font-size: 22px;
+  font-weight: 200;
+  color: var(--black);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.track-artist {
+  font-size: 11px;
+  font-weight: 300;
+  color: var(--gray-mid);
+  margin-top: 4px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* Progress */
+.progress-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 10px;
+  color: var(--gray-mid);
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-bar {
+  flex: 1;
+  height: 1px;
+  background: var(--gray-line);
+  cursor: pointer;
+  position: relative;
+}
+
+.progress-fill {
+  position: absolute;
+  left: 0; top: 0;
+  height: 100%;
+  width: 0%;
+  background: var(--black);
+  pointer-events: none;
+}
+
+.progress-fill::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--black);
+}
+
+/* Buttons */
+.btn-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+}
+
+.btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--gray-mid);
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  transition: color .2s, opacity .2s;
+}
+
+.btn:hover { color: var(--black); }
+.btn:active { opacity: 0.4; }
+
+.btn-play {
+  width: 48px; height: 48px;
+  border: 1px solid var(--black);
+  border-radius: 50%;
+  color: var(--black);
+  font-size: 13px;
+  background: transparent;
+  transition: background .25s, color .25s;
+}
+
+.btn-play:hover {
+  background: var(--black);
+  color: var(--white);
+}
+
+/* Volume */
+.vol-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.vol-icon {
+  font-size: 10px;
+  color: var(--gray-line);
+  user-select: none;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 300;
+  width: 16px;
+  text-align: center;
+}
+
+input[type=range].vol {
+  -webkit-appearance: none;
+  flex: 1;
+  height: 1px;
+  background: var(--gray-line);
+  border-radius: 0;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type=range].vol::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--black);
+  cursor: pointer;
+  transition: transform .15s;
+}
+
+input[type=range].vol::-webkit-slider-thumb:hover { transform: scale(1.5); }
+
+/* ── RIGHT PANEL ── */
+.right-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--white);
+}
+
+.panel-header {
+  padding: 28px 32px;
+  border-bottom: 1px solid var(--gray-line);
+}
+
+.panel-title {
+  font-family: var(--font-disp);
+  font-size: 28px;
+  font-weight: 200;
+  color: var(--black);
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+.panel-subtitle {
+  font-size: 10px;
+  font-weight: 300;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gray-mid);
+  margin-top: 6px;
+}
+
+/* Drop zone */
+.dropzone {
+  border-bottom: 1px solid var(--gray-line);
+  padding: 28px 32px;
+  text-align: center;
+  cursor: pointer;
+  transition: background .2s;
+}
+
+.dropzone:hover { background: var(--gray-bg); }
+
+.dropzone.over { background: var(--gray-bg); }
+
+.dz-icon {
+  font-size: 11px;
+  font-weight: 300;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gray-line);
+  margin-bottom: 8px;
+}
+
+.dz-text {
+  font-size: 12px;
+  font-weight: 300;
+  line-height: 1.8;
+  color: var(--gray-mid);
+  letter-spacing: 0.04em;
+}
+
+.dz-text strong {
+  color: var(--black);
+  font-weight: 300;
+}
+
+.dz-formats {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gray-line);
+  margin-top: 6px;
+}
+
+/* Playlist */
+.pl-empty {
+  color: var(--gray-line);
+  text-align: center;
+  padding: 48px 32px;
+  font-size: 11px;
+  font-weight: 300;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  line-height: 2;
+}
+
+.playlist {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.playlist::-webkit-scrollbar { width: 1px; }
+.playlist::-webkit-scrollbar-track { background: transparent; }
+.playlist::-webkit-scrollbar-thumb { background: var(--gray-line); }
+
+.pl-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 32px;
+  border-bottom: 1px solid var(--gray-line);
+  cursor: pointer;
+  transition: background .15s;
+  min-width: 0;
+}
+
+.pl-item:hover { background: var(--gray-bg); }
+
+.pl-item.active { background: var(--gray-bg); }
+
+.pl-num {
+  width: 20px;
+  text-align: right;
+  font-size: 10px;
+  font-weight: 300;
+  letter-spacing: 0.1em;
+  color: var(--gray-line);
+  flex-shrink: 0;
+}
+
+.pl-bars {
+  width: 20px;
+  display: none;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.pl-item.active .pl-num { display: none; }
+.pl-item.active .pl-bars { display: flex; }
+
+.pl-bar {
+  width: 2px;
+  border-radius: 0;
+  background: var(--black);
+  animation: beat .65s ease infinite alternate;
+}
+
+.pl-bar:nth-child(2) { animation-delay: .15s; }
+.pl-bar:nth-child(3) { animation-delay: .3s; }
+body:not(.is-playing) .pl-bar { animation-play-state: paused; height: 6px; }
+
+@keyframes beat { from { height: 2px; } to { height: 12px; } }
+
+.pl-info { flex: 1; min-width: 0; }
+
+.pl-title {
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--gray-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.02em;
+}
+
+.pl-item.active .pl-title {
+  color: var(--black);
+  font-weight: 300;
+}
+
+.pl-artist {
+  font-size: 10px;
+  font-weight: 300;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gray-line);
+  margin-top: 3px;
+}
+
+.pl-dur {
+  font-size: 10px;
+  font-weight: 300;
+  color: var(--gray-line);
+  flex-shrink: 0;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ═══ TOCADISCOS ═══ -->
+  <div class="turntable">
+    <div class="player-area">
+
+      <div class="platter-base"></div>
+
+      <div class="record" id="record">
+        <div class="vinyl-label">
+          <div class="label-default" id="labelDefault">Form</div>
+          <img class="label-art" id="labelArt" src="" alt="">
+        </div>
+        <div class="spindle"></div>
+      </div>
+
+      <div class="arm-rest"></div>
+
+      <div class="tonearm-anchor">
+        <div class="tonearm" id="tonearm">
+          <div class="arm-pivot"></div>
+          <div class="arm-cw"></div>
+          <div class="arm-tube"></div>
+          <div class="arm-head">
+            <div class="needle"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+
+      <div class="track-info">
+        <div class="track-title" id="trackTitle">Sin reproducción</div>
+        <div class="track-artist" id="trackArtist">Agrega canciones para comenzar</div>
+      </div>
+
+      <div class="progress-row">
+        <span id="curTime">0:00</span>
+        <div class="progress-bar" id="progressBar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <span id="durTime">0:00</span>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" id="btnPrev" title="Anterior">⏮</button>
+        <button class="btn btn-play" id="btnPlay" title="Reproducir / Pausar">▶</button>
+        <button class="btn" id="btnNext" title="Siguiente">⏭</button>
+      </div>
+
+      <div class="vol-row">
+        <span class="vol-icon">—</span>
+        <input type="range" class="vol" id="volSlider" min="0" max="1" step="0.01" value="0.8">
+        <span class="vol-icon">+</span>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══ RIGHT PANEL ═══ -->
+  <div class="right-panel">
+
+    <div class="panel-header">
+      <div class="panel-title">Mi Colección</div>
+      <div class="panel-subtitle">Biblioteca de audio</div>
+    </div>
+
+    <div class="dropzone" id="dropzone">
+      <div class="dz-icon">◎ Archivo de audio</div>
+      <div class="dz-text">
+        <strong>Arrastra tus canciones aquí</strong><br>
+        o haz clic para seleccionar archivos
+      </div>
+      <div class="dz-formats">MP3 · WAV · OGG · FLAC · M4A</div>
+      <input type="file" id="fileInput" accept="audio/*" multiple style="display:none">
+    </div>
+
+    <div id="plEmpty" class="pl-empty">
+      Colección vacía<br>
+      Agrega canciones arriba
+    </div>
+
+    <div class="playlist" id="playlist"></div>
+
+  </div>
+</div>
+
+<audio id="audio"></audio>
+
+<script>
+const audio        = document.getElementById('audio');
+const record       = document.getElementById('record');
+const tonearm      = document.getElementById('tonearm');
+const btnPlay      = document.getElementById('btnPlay');
+const btnPrev      = document.getElementById('btnPrev');
+const btnNext      = document.getElementById('btnNext');
+const volSlider    = document.getElementById('volSlider');
+const progressBar  = document.getElementById('progressBar');
+const progressFill = document.getElementById('progressFill');
+const curTimeEl    = document.getElementById('curTime');
+const durTimeEl    = document.getElementById('durTime');
+const trackTitle   = document.getElementById('trackTitle');
+const trackArtist  = document.getElementById('trackArtist');
+const playlistEl   = document.getElementById('playlist');
+const plEmpty      = document.getElementById('plEmpty');
+const dropzone     = document.getElementById('dropzone');
+const fileInput    = document.getElementById('fileInput');
+const labelDefault = document.getElementById('labelDefault');
+const labelArt     = document.getElementById('labelArt');
+
+let songs   = [];
+let idx     = -1;
+let playing = false;
+
+/* ── FILE HANDLING ── */
+dropzone.addEventListener('click', () => fileInput.click());
+
+dropzone.addEventListener('dragover', e => {
+  e.preventDefault();
+  dropzone.classList.add('over');
+});
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('over'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('over');
+  addFiles([...e.dataTransfer.files].filter(f => f.type.startsWith('audio/')));
+});
+
+fileInput.addEventListener('change', e => {
+  addFiles([...e.target.files]);
+  fileInput.value = '';
+});
+
+function addFiles(files) {
+  files.forEach(f => {
+    let title = f.name.replace(/\.[^.]+$/, '');
+    let artist = 'Artista desconocido';
+    if (title.includes(' - ')) {
+      const p = title.split(' - ');
+      artist = p[0].trim();
+      title  = p.slice(1).join(' - ').trim();
+    }
+    songs.push({ title, artist, src: URL.createObjectURL(f) });
+  });
+  renderPlaylist();
+  if (idx === -1 && songs.length) loadSong(0);
+}
+
+/* ── LOAD SONG ── */
+function loadSong(i) {
+  if (i < 0 || i >= songs.length) return;
+  idx = i;
+  const s = songs[i];
+  audio.src = s.src;
+  trackTitle.textContent  = s.title;
+  trackArtist.textContent = s.artist;
+  progressFill.style.width = '0%';
+  curTimeEl.textContent = '0:00';
+  durTimeEl.textContent = '0:00';
+  labelArt.style.display     = 'none';
+  labelDefault.style.display = 'flex';
+  renderPlaylist();
+}
+
+/* ── PLAYBACK ── */
+function play() {
+  if (!songs.length) return;
+  if (idx === -1) loadSong(0);
+  audio.play();
+  playing = true;
+  btnPlay.textContent = '⏸';
+  record.classList.add('spinning');
+  tonearm.classList.add('on-record');
+  document.body.classList.add('is-playing');
+}
+
+function pause() {
+  audio.pause();
+  playing = false;
+  btnPlay.textContent = '▶';
+  record.classList.remove('spinning');
+  tonearm.classList.remove('on-record');
+  document.body.classList.remove('is-playing');
+}
+
+function toggle() { playing ? pause() : play(); }
+
+btnPlay.addEventListener('click', toggle);
+
+btnPrev.addEventListener('click', () => {
+  if (!songs.length) return;
+  const was = playing;
+  if (playing) pause();
+  loadSong((idx - 1 + songs.length) % songs.length);
+  if (was) play();
+});
+
+btnNext.addEventListener('click', () => {
+  if (!songs.length) return;
+  const was = playing;
+  if (playing) pause();
+  loadSong((idx + 1) % songs.length);
+  if (was) play();
+});
+
+audio.addEventListener('ended', () => {
+  loadSong((idx + 1) % songs.length);
+  play();
+});
+
+/* ── PROGRESS ── */
+audio.addEventListener('timeupdate', () => {
+  if (!audio.duration) return;
+  progressFill.style.width = (audio.currentTime / audio.duration * 100) + '%';
+  curTimeEl.textContent = fmt(audio.currentTime);
+});
+
+audio.addEventListener('loadedmetadata', () => {
+  durTimeEl.textContent = fmt(audio.duration);
+});
+
+progressBar.addEventListener('click', e => {
+  if (!audio.duration) return;
+  const r = progressBar.getBoundingClientRect();
+  audio.currentTime = ((e.clientX - r.left) / r.width) * audio.duration;
+});
+
+/* ── VOLUME ── */
+audio.volume = 0.8;
+volSlider.addEventListener('input', () => { audio.volume = volSlider.value; });
+
+/* ── PLAYLIST RENDER ── */
+function renderPlaylist() {
+  plEmpty.style.display = songs.length ? 'none' : 'block';
+  playlistEl.innerHTML  = songs.map((s, i) => `
+    <div class="pl-item${i === idx ? ' active' : ''}" onclick="selectSong(${i})">
+      <div class="pl-num">${i + 1}</div>
+      <div class="pl-bars">
+        <div class="pl-bar"></div>
+        <div class="pl-bar"></div>
+        <div class="pl-bar"></div>
+      </div>
+      <div class="pl-info">
+        <div class="pl-title">${esc(s.title)}</div>
+        <div class="pl-artist">${esc(s.artist)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectSong(i) {
+  if (playing) pause();
+  loadSong(i);
+  play();
+}
+
+/* ── HELPERS ── */
+function fmt(s) {
+  if (!s || isNaN(s)) return '0:00';
+  return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+renderPlaylist();
+</script>
+</body>
+</html>
